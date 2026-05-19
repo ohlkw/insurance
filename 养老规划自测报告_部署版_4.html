@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>个人养老规划自测报告</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    @media print {
+      .no-print { display: none !important; }
+      body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      div[style*="sticky"] { position: relative !important; }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+const { useState } = React;
+
+const C = {
+  bg: "#FDFBF7", card: "#FFFFFF", text: "#1E1B16", sub: "#7D7468", muted: "#B5AFA5",
+  border: "#E8E3DA", light: "#F7F4EE", gold: "#C89B3C", goldBg: "rgba(200,155,60,0.07)",
+  goldBd: "rgba(200,155,60,0.18)", blue: "#4A7FB5", blueBg: "rgba(74,127,181,0.07)",
+  green: "#5A9E6F", greenBg: "rgba(90,158,111,0.07)", red: "#C06050", redBg: "rgba(192,96,80,0.06)",
+  orange: "#CC8844", orangeBg: "rgba(204,136,68,0.07)", purple: "#8B6DB0",
+};
+
+// ===== 输入组件 =====
+function RadioGroup({ options, value, onChange }) {
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+      {options.map(opt => (
+        <button key={opt} onClick={() => onChange(opt)} style={{
+          padding: "7px 14px", borderRadius: 8, fontSize: 12,
+          border: value === opt ? `1.5px solid ${C.gold}` : `1px solid ${C.border}`,
+          background: value === opt ? C.goldBg : "transparent",
+          color: value === opt ? C.gold : C.sub, fontWeight: value === opt ? 700 : 400,
+          cursor: "pointer",
+        }}>{opt}</button>
+      ))}
+    </div>
+  );
+}
+function CheckGroup({ options, selected, onToggle }) {
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+      {options.map(opt => {
+        const sel = selected.includes(opt);
+        return (
+          <button key={opt} onClick={() => onToggle(opt)} style={{
+            padding: "7px 14px", borderRadius: 8, fontSize: 12,
+            border: sel ? `1.5px solid ${C.blue}` : `1px solid ${C.border}`,
+            background: sel ? C.blueBg : "transparent",
+            color: sel ? C.blue : C.sub, fontWeight: sel ? 700 : 400, cursor: "pointer",
+          }}>{opt}</button>
+        );
+      })}
+    </div>
+  );
+}
+function Field({ label, req, children }) {
+  return (
+    <div style={{ marginBottom: 16 }}>
+      <div style={{ fontSize: 13, fontWeight: 600, color: C.text, marginBottom: 8 }}>{label}{req && <span style={{ color: C.red, marginLeft: 4 }}>*</span>}</div>
+      {children}
+    </div>
+  );
+}
+function Sec({ title, children }) {
+  return (
+    <div style={{ background: C.card, borderRadius: 12, border: `1px solid ${C.border}`, padding: 18, marginBottom: 14, boxShadow: "0 1px 3px rgba(0,0,0,0.03)" }}>
+      <div style={{ fontSize: 14, fontWeight: 700, color: C.gold, marginBottom: 14, paddingBottom: 10, borderBottom: `1px solid ${C.border}` }}>{title}</div>
+      {children}
+    </div>
+  );
+}
+const iS = { width: "100%", padding: "10px 14px", borderRadius: 8, border: `1px solid ${C.border}`, fontSize: 14, color: C.text, background: C.light, outline: "none", boxSizing: "border-box" };
+
+// ===== 输入页 =====
+function InputPage({ onGen }) {
+  const [d, setD] = useState({ name: "", age: "", gender: "", sources: [], knowPolicy: "", monthlyNeed: "", calculated: "", concerns: [], monthlyBudget: "", interest: "" });
+  const set = (k, v) => setD(p => ({ ...p, [k]: v }));
+  const tog = (k, v) => setD(p => ({ ...p, [k]: p[k].includes(v) ? p[k].filter(x => x !== v) : [...p[k], v] }));
+  const ok = d.name && d.age && d.monthlyNeed;
+  return (
+    <div>
+      <div style={{ textAlign: "center", marginBottom: 28 }}>
+        <div style={{ fontSize: 11, letterSpacing: 3, color: C.gold, fontWeight: 700, marginBottom: 6 }}>STEP 1 / 2</div>
+        <div style={{ fontSize: 20, fontWeight: 800, color: C.text }}>录入问卷信息</div>
+        <div style={{ fontSize: 13, color: C.sub, marginTop: 6 }}>根据客户问卷录入关键信息，自动生成个性化报告</div>
+      </div>
+      <Sec title="基本信息">
+        <Field label="客户姓名" req><input value={d.name} onChange={e => set("name", e.target.value)} placeholder="请输入姓名" style={iS} /></Field>
+        <Field label="年龄段" req><RadioGroup options={["25-30岁","31-35岁","36-40岁","41-45岁","46-50岁","50岁以上"]} value={d.age} onChange={v => set("age",v)} /></Field>
+        <Field label="性别"><RadioGroup options={["先生","女士"]} value={d.gender} onChange={v => set("gender",v)} /></Field>
+      </Sec>
+      <Sec title="养老保障现状">
+        <Field label="目前的养老保障来源"><CheckGroup options={["社保/五险一金","个人养老金账户","商业养老保险","银行储蓄/理财","房产投资","股票/基金","没有特别规划"]} selected={d.sources} onToggle={v => tog("sources",v)} /></Field>
+        <Field label="是否了解个人养老金制度"><RadioGroup options={["了解并已开户","听说过没开户","不太了解","完全不知道"]} value={d.knowPolicy} onChange={v => set("knowPolicy",v)} /></Field>
+      </Sec>
+      <Sec title="养老需求">
+        <Field label="退休后每月需要多少生活费" req><RadioGroup options={["3000-5000元","5000-8000元","8000-12000元","12000元以上","没想过"]} value={d.monthlyNeed} onChange={v => set("monthlyNeed",v)} /></Field>
+        <Field label="是否算过退休时能存多少"><RadioGroup options={["算过够用","算过有缺口","没有算过","不知道怎么算"]} value={d.calculated} onChange={v => set("calculated",v)} /></Field>
+      </Sec>
+      <Sec title="偏好与预算">
+        <Field label="最关注的特点"><CheckGroup options={["安全稳健","稳定现金流","抵御通胀","操作简单","税收优惠"]} selected={d.concerns} onToggle={v => tog("concerns",v)} /></Field>
+        <Field label="每月愿意拿出的预算"><RadioGroup options={["500元以内","500-1000元","1000-2000元","2000-5000元","5000元以上","暂无预算"]} value={d.monthlyBudget} onChange={v => set("monthlyBudget",v)} /></Field>
+      </Sec>
+      <button onClick={() => ok && onGen(d)} disabled={!ok} style={{ width:"100%", padding:16, borderRadius:12, border:"none", fontSize:15, fontWeight:800, background: ok?C.gold:C.border, color: ok?"#fff":C.muted, cursor: ok?"pointer":"default", marginTop:8 }}>生成养老规划自测报告</button>
+    </div>
+  );
+}
+
+// ===== SVG 图表组件 =====
+
+// 人生草帽图
+function StrawHatChart({ avgAge }) {
+  const w = 380, h = 280;
+
+  // 收入线（红色虚线钟形）- 25岁起步，40岁高峰，60岁回落
+  const incomePath = "M70,162 C80,158 95,140 115,108 C130,82 150,52 175,38 C195,28 205,28 215,38 C240,52 260,82 275,108 C295,140 310,158 318,162";
+  const incomeArea = "M70,162 C80,158 95,140 115,108 C130,82 150,52 175,38 C195,28 205,28 215,38 C240,52 260,82 275,108 C295,140 310,158 318,162 L318,168 L70,168 Z";
+
+  // 支出线（黑色实线）- 从0岁一直延伸到终身，前后都超出收入线
+  const expensePath = "M18,162 C30,160 50,155 80,148 C110,140 140,130 170,124 C200,118 220,116 240,120 C260,125 280,132 300,140 C320,148 335,156 350,162";
+
+  // 当前位置
+  const ageToX = (age) => 18 + (age / 90) * 342;
+  const nowX = ageToX(avgAge);
+  const incomeY = (age) => {
+    if (age < 25) return 165;
+    if (age <= 35) return 162 - ((age-25)/10) * 60;
+    if (age <= 42) return 102 - ((age-35)/7) * 64;
+    if (age <= 50) return 38 + ((age-42)/8) * 64;
+    if (age <= 60) return 102 + ((age-50)/10) * 60;
+    return 162;
+  };
+  const nowY = incomeY(avgAge);
+
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} style={{ width: "100%", height: "auto" }}>
+      <defs>
+        <linearGradient id="hatFill2" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={C.red} stopOpacity="0.12" />
+          <stop offset="100%" stopColor={C.red} stopOpacity="0.02" />
+        </linearGradient>
+      </defs>
+
+      {/* 收入线填充区域 */}
+      <path d={incomeArea} fill="url(#hatFill2)" />
+
+      {/* 支出线（实线） */}
+      <path d={expensePath} fill="none" stroke={C.text} strokeWidth="2" />
+      {/* 支出线标签 */}
+      <text x={82} y={140} fontSize="10" fill={C.text} fontWeight="700">支出线</text>
+      <line x1={100} y1={143} x2={115} y2={147} stroke={C.text} strokeWidth="0.8" />
+
+      {/* 收入线（红色虚线） */}
+      <path d={incomePath} fill="none" stroke={C.red} strokeWidth="2.5" strokeDasharray="8,4" />
+      {/* 收入线标签 */}
+      <text x={185} y={30} textAnchor="middle" fontSize="10" fill={C.red} fontWeight="700">收入线</text>
+      <line x1={185} y1={32} x2={192} y2={37} stroke={C.red} strokeWidth="0.8" />
+
+      {/* 时间轴 */}
+      <line x1={12} y1={168} x2={365} y2={168} stroke={C.text} strokeWidth="1.5" />
+
+      {/* 年龄刻度 */}
+      {[
+        { label: "0岁", x: 18 },
+        { label: "25岁", x: 70 },
+        { label: "60岁", x: 318 },
+        { label: "终身", x: 358 },
+      ].map((a, i) => (
+        <g key={i}>
+          <line x1={a.x} y1={165} x2={a.x} y2={174} stroke={C.text} strokeWidth="1.2" />
+          <text x={a.x} y={186} textAnchor="middle" fontSize="10" fill={C.text} fontWeight="700">{a.label}</text>
+        </g>
+      ))}
+
+      {/* 阶段标注 */}
+      <text x={44} y={200} textAnchor="middle" fontSize="10" fill={C.purple} fontWeight="700">抚育期</text>
+      <line x1={20} y1={192} x2={68} y2={192} stroke={C.purple} strokeWidth="1" />
+
+      <text x={194} y={200} textAnchor="middle" fontSize="10" fill={C.gold} fontWeight="700">奋斗期</text>
+      <line x1={72} y1={192} x2={316} y2={192} stroke={C.gold} strokeWidth="1" />
+
+      <text x={338} y={200} textAnchor="middle" fontSize="10" fill={C.blue} fontWeight="700">养老期</text>
+      <line x1={320} y1={192} x2={358} y2={192} stroke={C.blue} strokeWidth="1" />
+
+      {/* 风险箭头：意外 */}
+      <line x1={105} y1={168} x2={105} y2={222} stroke={C.red} strokeWidth="2.5" />
+      <polygon points="99,220 111,220 105,230" fill={C.red} />
+      <text x={105} y={242} textAnchor="middle" fontSize="9" fill={C.red} fontWeight="700">意外</text>
+      <text x={105} y={254} textAnchor="middle" fontSize="8" fill={C.sub}>走的太早</text>
+      <text x={105} y={264} textAnchor="middle" fontSize="8" fill={C.sub}>意外伤残</text>
+
+      {/* 风险箭头：疾病 */}
+      <line x1={265} y1={168} x2={265} y2={222} stroke={C.red} strokeWidth="2.5" />
+      <polygon points="259,220 271,220 265,230" fill={C.red} />
+      <text x={265} y={242} textAnchor="middle" fontSize="9" fill={C.red} fontWeight="700">疾病</text>
+      <text x={265} y={254} textAnchor="middle" fontSize="8" fill={C.sub}>大病威胁</text>
+
+      {/* 右侧支出清单 */}
+      {[
+        "①生活费用", "②买房买车", "③生育抚养",
+        "④创业成家", "⑤养老准备", "⑥应急准备",
+      ].map((item, i) => (
+        <text key={i} x={380} y={44 + i * 16} textAnchor="end" fontSize="9" fill={C.text} fontWeight="600">{item}</text>
+      ))}
+      {/* 支出清单连接线 */}
+      <line x1={318} y1={80} x2={332} y2={55} stroke={C.muted} strokeWidth="0.5" strokeDasharray="2,2" />
+
+      {/* 当前位置标记 */}
+      {avgAge >= 20 && avgAge <= 65 && (
+        <g>
+          <circle cx={nowX} cy={Math.min(nowY, 162)} r="5" fill={C.green} stroke="#fff" strokeWidth="2" />
+          <line x1={nowX} y1={Math.min(nowY, 162) + 6} x2={nowX} y2={168} stroke={C.green} strokeWidth="1" strokeDasharray="3,2" />
+          <rect x={nowX - 22} y={Math.min(nowY, 162) - 22} width="44" height="16" rx="8" fill={C.green} />
+          <text x={nowX} y={Math.min(nowY, 162) - 11} textAnchor="middle" fontSize="8" fill="#fff" fontWeight="700">您在这里</text>
+        </g>
+      )}
+    </svg>
+  );
+}
+
+// 养老金阶梯图
+function RetirementStaircase({ hasSocial, hasPersonal, hasCommercial, hasSavings, monthlyNeed, realMonthlyNeed }) {
+  const w = 340, h = 240;
+
+  const layers = [
+    { label: "社保养老金", sub: "第一层 · 国家基础保障", pct: hasSocial ? 40 : 0, color: "#5A9E6F", lightColor: "rgba(90,158,111,0.15)" },
+    { label: "个人养老金", sub: "第二层 · 税优政策账户", pct: hasPersonal ? 12 : 0, color: "#4A7FB5", lightColor: "rgba(74,127,181,0.15)" },
+    { label: "商业养老保险", sub: "第三层 · 确定性现金流", pct: hasCommercial ? 25 : 0, color: "#C89B3C", lightColor: "rgba(200,155,60,0.15)" },
+    { label: "储蓄与投资", sub: "第四层 · 灵活补充", pct: hasSavings ? 15 : 0, color: "#8B6DB0", lightColor: "rgba(139,109,176,0.15)" },
+  ];
+
+  const totalPct = layers.reduce((s, l) => s + l.pct, 0);
+  const gapPct = Math.max(0, 100 - totalPct);
+
+  const barX = 100, barW = 140, startY = 210, layerH = 36, gap = 3;
+
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} style={{ width: "100%", height: "auto" }}>
+      {/* 目标线 */}
+      <line x1={barX - 10} y1={startY - (layers.length + (gapPct > 0 ? 1 : 0)) * (layerH + gap) - 10} x2={barX + barW + 10} y2={startY - (layers.length + (gapPct > 0 ? 1 : 0)) * (layerH + gap) - 10} stroke={C.red} strokeWidth="1" strokeDasharray="4,3" />
+      <text x={barX + barW + 14} y={startY - (layers.length + (gapPct > 0 ? 1 : 0)) * (layerH + gap) - 6} fontSize="8" fill={C.red} fontWeight="700">退休生活目标</text>
+
+      {/* Gap layer */}
+      {gapPct > 0 && (() => {
+        const idx = layers.length;
+        const y = startY - (idx + 1) * (layerH + gap);
+        return (
+          <g>
+            <rect x={barX} y={y} width={barW} height={layerH} rx="6" fill="rgba(192,96,80,0.08)" stroke={C.red} strokeWidth="1" strokeDasharray="4,3" />
+            <text x={barX + barW / 2} y={y + 15} textAnchor="middle" fontSize="10" fill={C.red} fontWeight="700">缺口 {gapPct}%</text>
+            <text x={barX + barW / 2} y={y + 27} textAnchor="middle" fontSize="8" fill={C.red}>需要补充规划</text>
+          </g>
+        );
+      })()}
+
+      {/* Layers */}
+      {layers.map((layer, i) => {
+        const y = startY - (i + 1) * (layerH + gap);
+        const active = layer.pct > 0;
+        return (
+          <g key={i}>
+            <rect x={barX} y={y} width={barW} height={layerH} rx="6" fill={active ? layer.lightColor : "rgba(181,175,165,0.08)"} stroke={active ? layer.color : C.muted} strokeWidth={active ? "1.5" : "1"} strokeDasharray={active ? "none" : "4,3"} />
+            {/* 左侧标签 */}
+            <text x={barX - 6} y={y + 16} textAnchor="end" fontSize="9" fill={active ? layer.color : C.muted} fontWeight="700">{layer.label}</text>
+            <text x={barX - 6} y={y + 28} textAnchor="end" fontSize="7" fill={C.muted}>{layer.sub}</text>
+            {/* 中间百分比 */}
+            <text x={barX + barW / 2} y={y + 16} textAnchor="middle" fontSize="13" fill={active ? layer.color : C.muted} fontWeight="800">{active ? `${layer.pct}%` : "未配置"}</text>
+            {active && <text x={barX + barW / 2} y={y + 28} textAnchor="middle" fontSize="7" fill={C.muted}>替代率</text>}
+            {/* 右侧状态 */}
+            <text x={barX + barW + 8} y={y + 20} fontSize="12" fill={active ? layer.color : C.muted}>{active ? "✓" : "✗"}</text>
+          </g>
+        );
+      })}
+
+      {/* 底部 */}
+      <text x={barX + barW / 2} y={startY + 14} textAnchor="middle" fontSize="8" fill={C.sub}>当前养老替代率：{totalPct}% ｜ 理想目标：≥70%</text>
+    </svg>
+  );
+}
+
+// 养老替代率仪表盘
+function ReplacementGauge({ rate }) {
+  const r = 64, cx = 80, cy = 80, strokeW = 12;
+  const circ = Math.PI * r;
+  const pct = Math.min(rate, 100);
+  const color = pct >= 70 ? C.green : pct >= 40 ? C.orange : C.red;
+
+  return (
+    <svg viewBox="0 0 160 110" style={{ width: 160, height: 110 }}>
+      {/* 背景半圆 */}
+      <path d={`M${cx - r},${cy} A${r},${r} 0 0,1 ${cx + r},${cy}`} fill="none" stroke={C.light} strokeWidth={strokeW} strokeLinecap="round" />
+      {/* 填充半圆 */}
+      <path d={`M${cx - r},${cy} A${r},${r} 0 0,1 ${cx + r},${cy}`} fill="none" stroke={color} strokeWidth={strokeW} strokeLinecap="round" strokeDasharray={`${pct / 100 * circ} ${circ}`} />
+      <text x={cx} y={cy - 10} textAnchor="middle" fontSize="28" fontWeight="900" fill={color}>{pct}%</text>
+      <text x={cx} y={cy + 6} textAnchor="middle" fontSize="9" fill={C.sub}>养老替代率</text>
+      {/* 标尺 */}
+      <text x={cx - r - 2} y={cy + 14} textAnchor="middle" fontSize="7" fill={C.muted}>0%</text>
+      <text x={cx} y={cy + 20} textAnchor="middle" fontSize="7" fill={C.muted}>50%</text>
+      <text x={cx + r + 2} y={cy + 14} textAnchor="middle" fontSize="7" fill={C.muted}>100%</text>
+      {/* 70%标记线 */}
+      {(() => {
+        const angle = Math.PI * (1 - 0.7);
+        const x1 = cx + (r - strokeW / 2 - 2) * Math.cos(angle);
+        const y1 = cy - (r - strokeW / 2 - 2) * Math.sin(angle);
+        const x2 = cx + (r + strokeW / 2 + 2) * Math.cos(angle);
+        const y2 = cy - (r + strokeW / 2 + 2) * Math.sin(angle);
+        return <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={C.text} strokeWidth="1.5" />;
+      })()}
+      <text x={cx + 40} y={cy - 52} fontSize="7" fill={C.text} fontWeight="700">70%理想线</text>
+    </svg>
+  );
+}
+
+// 通胀侵蚀图
+function InflationChart({ monthlyNeed, years }) {
+  const w = 340, h = 140, px = 50, py = 15;
+  const cw = w - px - 20, ch = h - py * 2 - 10;
+  const rate = 0.03;
+  const data = Array.from({ length: 6 }, (_, i) => {
+    const y = Math.round(i * years / 5);
+    return { year: y, value: Math.round(monthlyNeed * Math.pow(1 + rate, y)) };
+  });
+  const maxVal = data[data.length - 1].value * 1.15;
+  const toX = i => px + (i / (data.length - 1)) * cw;
+  const toY = v => py + (1 - v / maxVal) * ch;
+
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} style={{ width: "100%", height: "auto" }}>
+      {/* 面积 */}
+      <defs>
+        <linearGradient id="infGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={C.red} stopOpacity="0.2" />
+          <stop offset="100%" stopColor={C.red} stopOpacity="0.02" />
+        </linearGradient>
+      </defs>
+      <path d={data.map((d, i) => `${i === 0 ? 'M' : 'L'}${toX(i)},${toY(d.value)}`).join(' ') + ` L${toX(data.length - 1)},${toY(0)} L${toX(0)},${toY(0)} Z`} fill="url(#infGrad)" />
+      {/* 线 */}
+      <path d={data.map((d, i) => `${i === 0 ? 'M' : 'L'}${toX(i)},${toY(d.value)}`).join(' ')} fill="none" stroke={C.red} strokeWidth="2" strokeLinecap="round" />
+      {/* 基准线 */}
+      <line x1={toX(0)} y1={toY(monthlyNeed)} x2={toX(data.length - 1)} y2={toY(monthlyNeed)} stroke={C.green} strokeWidth="1" strokeDasharray="4,3" />
+      <text x={toX(data.length - 1) + 4} y={toY(monthlyNeed) + 3} fontSize="7" fill={C.green}>今天的{monthlyNeed.toLocaleString()}元</text>
+      {/* 数据点 */}
+      {data.map((d, i) => (
+        <g key={i}>
+          <circle cx={toX(i)} cy={toY(d.value)} r="3" fill={C.red} stroke="#fff" strokeWidth="1.5" />
+          <text x={toX(i)} y={toY(d.value) - 8} textAnchor="middle" fontSize="8" fill={C.red} fontWeight="700">{d.value.toLocaleString()}</text>
+          <text x={toX(i)} y={h - 2} textAnchor="middle" fontSize="8" fill={C.muted}>{d.year === 0 ? "现在" : `${d.year}年后`}</text>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+// 养老爬坡图
+function ClimbChart({ avgAge, retireAge }) {
+  const w = 340, h = 260;
+  // 山坡路径
+  const slopePath = "M20,230 Q60,228 90,218 Q130,200 160,175 Q190,148 210,115 Q235,78 260,50 Q280,32 310,18";
+  // 山体填充
+  const mountainPath = "M20,230 Q60,228 90,218 Q130,200 160,175 Q190,148 210,115 Q235,78 260,50 Q280,32 310,18 L340,18 L340,240 L20,240 Z";
+
+  // 阶段数据
+  const stages = [
+    { x: 45, y: 224, age: "60-65岁", label: "初老期", sub: "活力养老", cost: "基础生活费", emoji: "🚶", color: C.green,
+      details: ["日常饮食起居", "休闲娱乐旅游", "社交活动"] },
+    { x: 115, y: 195, age: "65-75岁", label: "中老期", sub: "慢病管理", cost: "+医疗费用", emoji: "🏥", color: C.orange,
+      details: ["慢性病用药", "定期体检复查", "营养保健"] },
+    { x: 200, y: 138, age: "75-85岁", label: "深老期", sub: "护理需求", cost: "+护理费用", emoji: "🏠", color: C.red,
+      details: ["居家/机构护理", "康复理疗", "生活不能自理"] },
+    { x: 275, y: 55, age: "85岁+", label: "高龄期", sub: "全面照护", cost: "+全面照护", emoji: "💊", color: "#8B3A62",
+      details: ["全天候护理", "医疗急救", "临终关怀"] },
+  ];
+
+  // 费用柱状
+  const barData = [
+    { label: "60-65", base: 5000, medical: 500, care: 0 },
+    { label: "65-75", base: 5000, medical: 2000, care: 500 },
+    { label: "75-85", base: 5000, medical: 3000, care: 4000 },
+    { label: "85+", base: 5000, medical: 4000, care: 8000 },
+  ];
+  const maxBar = 17000;
+  const barW = 50, barH = 70, barStartX = 30, barStartY = 230, barGap = 20;
+
+  return (
+    <div>
+      {/* 爬坡主图 */}
+      <svg viewBox={`0 0 ${w} ${h}`} style={{ width: "100%", height: "auto" }}>
+        <defs>
+          <linearGradient id="mtnGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor={C.green} stopOpacity="0.06" />
+            <stop offset="50%" stopColor={C.orange} stopOpacity="0.1" />
+            <stop offset="100%" stopColor="#8B3A62" stopOpacity="0.15" />
+          </linearGradient>
+          <linearGradient id="slopeGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor={C.green} />
+            <stop offset="35%" stopColor={C.orange} />
+            <stop offset="70%" stopColor={C.red} />
+            <stop offset="100%" stopColor="#8B3A62" />
+          </linearGradient>
+        </defs>
+
+        {/* 山体 */}
+        <path d={mountainPath} fill="url(#mtnGrad)" />
+        {/* 坡道 */}
+        <path d={slopePath} fill="none" stroke="url(#slopeGrad)" strokeWidth="3" strokeLinecap="round" />
+        {/* 坡道虚线辅助（路面感） */}
+        <path d={slopePath} fill="none" stroke="rgba(255,255,255,0.5)" strokeWidth="1" strokeDasharray="6,8" />
+
+        {/* 阶段标记 */}
+        {stages.map((s, i) => (
+          <g key={i}>
+            {/* 竖线 */}
+            <line x1={s.x} y1={s.y - 5} x2={s.x} y2={240} stroke={s.color} strokeWidth="0.8" strokeDasharray="3,3" opacity="0.5" />
+            {/* 人物图标圆 */}
+            <circle cx={s.x} cy={s.y - 16} r="14" fill={`${s.color}20`} stroke={s.color} strokeWidth="1.5" />
+            <text x={s.x} y={s.y - 12} textAnchor="middle" fontSize="12">{s.emoji}</text>
+            {/* 阶段标签 */}
+            <text x={s.x} y={s.y - 36} textAnchor="middle" fontSize="9" fill={s.color} fontWeight="800">{s.label}</text>
+            <text x={s.x} y={s.y - 46} textAnchor="middle" fontSize="7" fill={C.muted}>{s.age}</text>
+            {/* 费用标注 */}
+            <text x={s.x} y={242 + 10} textAnchor="middle" fontSize="7" fill={s.color} fontWeight="600">{s.cost}</text>
+          </g>
+        ))}
+
+        {/* 顶部标注 */}
+        <text x={310} y={12} textAnchor="middle" fontSize="8" fill="#8B3A62" fontWeight="700">费用峰值 ⬆</text>
+
+        {/* 坡度标注箭头 */}
+        <text x={170} y={240 + 24} textAnchor="middle" fontSize="9" fill={C.sub} fontWeight="600">年龄越大 → 费用越高 → 负担越重</text>
+      </svg>
+
+      {/* 费用堆叠柱状图 */}
+      <div style={{ marginTop: 16 }}>
+        <div style={{ fontSize: 12, fontWeight: 700, color: C.text, marginBottom: 12 }}>各阶段月均费用构成（预估）</div>
+        <svg viewBox="0 0 340 120" style={{ width: "100%", height: "auto" }}>
+          {barData.map((bar, i) => {
+            const x = barStartX + i * (barW + barGap + 10);
+            const total = bar.base + bar.medical + bar.care;
+            const scale = barH / maxBar;
+            const hBase = bar.base * scale;
+            const hMed = bar.medical * scale;
+            const hCare = bar.care * scale;
+            const yBase = 90 - hBase;
+            const yMed = yBase - hMed;
+            const yCare = yMed - hCare;
+            return (
+              <g key={i}>
+                {/* 基础生活 */}
+                <rect x={x} y={yBase} width={barW} height={hBase} rx="2" fill={C.green} opacity="0.7" />
+                {/* 医疗 */}
+                {hMed > 0 && <rect x={x} y={yMed} width={barW} height={hMed} rx="2" fill={C.orange} opacity="0.7" />}
+                {/* 护理 */}
+                {hCare > 0 && <rect x={x} y={yCare} width={barW} height={hCare} rx="2" fill={C.red} opacity="0.7" />}
+                {/* 总额 */}
+                <text x={x + barW/2} y={yCare - 4} textAnchor="middle" fontSize="9" fill={stages[i].color} fontWeight="700">{(total/1000).toFixed(1)}k</text>
+                {/* 标签 */}
+                <text x={x + barW/2} y={100} textAnchor="middle" fontSize="8" fill={C.sub}>{bar.label}岁</text>
+              </g>
+            );
+          })}
+          {/* 图例 */}
+          <rect x={260} y={10} width={10} height={8} rx="1" fill={C.green} opacity="0.7" />
+          <text x={274} y={17} fontSize="7" fill={C.sub}>基础生活</text>
+          <rect x={260} y={22} width={10} height={8} rx="1" fill={C.orange} opacity="0.7" />
+          <text x={274} y={29} fontSize="7" fill={C.sub}>医疗费用</text>
+          <rect x={260} y={34} width={10} height={8} rx="1" fill={C.red} opacity="0.7" />
+          <text x={274} y={41} fontSize="7" fill={C.sub}>护理费用</text>
+        </svg>
+      </div>
+    </div>
+  );
+}
+
+// ===== 报告页 =====
+function ReportPage({ data, onBack }) {
+  const ageMap = { "25-30岁":[28,32], "31-35岁":[33,27], "36-40岁":[38,22], "41-45岁":[43,17], "46-50岁":[48,12], "50岁以上":[53,7] };
+  const needMap = { "3000-5000元":4000, "5000-8000元":6500, "8000-12000元":10000, "12000元以上":15000, "没想过":6000 };
+  const budgetMap = { "500元以内":400, "500-1000元":750, "1000-2000元":1500, "2000-5000元":3500, "5000元以上":6000, "暂无预算":0 };
+  const [avgAge, yearsToRetire] = ageMap[data.age] || [35,25];
+  const retireAge = 60;
+  const monthlyNeed = needMap[data.monthlyNeed] || 6000;
+  const monthlyBudget = budgetMap[data.monthlyBudget] || 0;
+  const retireYears = 25;
+  const inflationRate = 0.03;
+  const realMonthlyNeed = Math.round(monthlyNeed * Math.pow(1 + inflationRate, yearsToRetire));
+  const hasSocial = data.sources.includes("社保/五险一金");
+  const hasPersonal = data.sources.includes("个人养老金账户");
+  const hasCommercial = data.sources.includes("商业养老保险");
+  const hasSavings = data.sources.includes("银行储蓄/理财") || data.sources.includes("股票/基金") || data.sources.includes("房产投资");
+  const socialRate = hasSocial ? 40 : 0;
+  const personalRate = hasPersonal ? 12 : 0;
+  const commercialRate = hasCommercial ? 25 : 0;
+  const savingsRate = hasSavings ? 15 : 0;
+  const totalRate = socialRate + personalRate + commercialRate + savingsRate;
+  const socialMonthly = Math.round(realMonthlyNeed * socialRate / 100);
+  const gapMonthly = realMonthlyNeed - Math.round(realMonthlyNeed * totalRate / 100);
+  const totalGap = Math.max(0, gapMonthly) * 12 * retireYears;
+  const totalSaving = monthlyBudget * 12 * yearsToRetire;
+  const shortfall = Math.max(0, totalGap - totalSaving);
+
+  const sourceScore = Math.min(data.sources.filter(s => s !== "没有特别规划").length * 15, 60);
+  const policyScore = data.knowPolicy === "了解并已开户" ? 20 : data.knowPolicy === "听说过没开户" ? 10 : 0;
+  const budgetScore = monthlyBudget >= 2000 ? 20 : monthlyBudget >= 1000 ? 15 : monthlyBudget >= 500 ? 10 : 0;
+  const totalScore = Math.min(sourceScore + policyScore + budgetScore, 100);
+  const scoreLevel = totalScore >= 70 ? { l:"良好", c:C.green, d:"养老规划意识较强，建议进一步优化结构" } : totalScore >= 40 ? { l:"中等", c:C.orange, d:"有一定准备，但仍存在较大缺口需补充" } : { l:"需关注", c:C.red, d:"养老规划准备不足，建议尽早启动" };
+  const suffix = data.gender === "女士" ? "女士" : data.gender === "先生" ? "先生" : "";
+  const fmtW = n => n >= 10000 ? `${(n/10000).toFixed(0)}万` : `${n.toLocaleString()}元`;
+
+  return (
+    <div>
+      <div id="report-area" style={{ background: C.bg, padding: "4px" }}>
+      {/* Header */}
+      <div style={{ textAlign:"center", marginBottom:24 }}>
+        <div style={{ fontSize:11, letterSpacing:3, color:C.gold, fontWeight:700, marginBottom:8 }}>PERSONAL PENSION PLANNING REPORT</div>
+        <div style={{ fontSize:22, fontWeight:900, color:C.text }}>个人养老规划自测报告</div>
+        <div style={{ fontSize:13, color:C.sub, marginTop:8 }}>{data.name}{suffix} · {data.age} · {new Date().toLocaleDateString("zh-CN")}</div>
+      </div>
+
+      {/* Score */}
+      <div style={{ background:C.card, borderRadius:16, border:`1px solid ${C.border}`, padding:"24px 20px", marginBottom:14, textAlign:"center", boxShadow:"0 2px 8px rgba(0,0,0,0.04)" }}>
+        <div style={{ fontSize:12, color:C.sub, marginBottom:12, fontWeight:600 }}>养老规划综合评分</div>
+        <div style={{ position:"relative", width:140, height:140, margin:"0 auto 16px" }}>
+          <svg viewBox="0 0 140 140" style={{ transform:"rotate(-90deg)" }}>
+            <circle cx="70" cy="70" r="58" fill="none" stroke={C.light} strokeWidth="10" />
+            <circle cx="70" cy="70" r="58" fill="none" stroke={scoreLevel.c} strokeWidth="10" strokeDasharray={`${totalScore*3.64} 364`} strokeLinecap="round" />
+          </svg>
+          <div style={{ position:"absolute", inset:0, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center" }}>
+            <div style={{ fontSize:36, fontWeight:900, color:scoreLevel.c }}>{totalScore}</div>
+            <div style={{ fontSize:12, color:C.sub }}>/ 100</div>
+          </div>
+        </div>
+        <div style={{ display:"inline-block", padding:"4px 16px", borderRadius:20, background:`${scoreLevel.c}15`, border:`1px solid ${scoreLevel.c}30`, fontSize:13, fontWeight:700, color:scoreLevel.c, marginBottom:8 }}>{scoreLevel.l}</div>
+        <div style={{ fontSize:13, color:C.sub, lineHeight:1.7 }}>{scoreLevel.d}</div>
+      </div>
+
+      {/* 理念一：人生草帽图 */}
+      <div style={{ background:C.card, borderRadius:14, border:`1px solid ${C.border}`, padding:"20px 18px", marginBottom:14 }}>
+        <div style={{ fontSize:15, fontWeight:700, color:C.text, marginBottom:4 }}>🎩 人生草帽图</div>
+        <div style={{ fontSize:13, color:C.gold, fontWeight:600, marginBottom:10 }}>花钱的日子比挣钱的日子多</div>
+        <div style={{ fontSize:12, color:C.sub, marginBottom:14, lineHeight:1.7 }}>人的一生中，真正能赚钱的只有30-50岁这20年。但花钱的阶段——从出生到终老——贯穿一生。草帽图清晰地展示了这个残酷事实。</div>
+        <StrawHatChart avgAge={avgAge} />
+        <div style={{ background:C.redBg, borderRadius:8, padding:"12px 14px", marginTop:12, border:"1px solid rgba(192,96,80,0.15)" }}>
+          <div style={{ fontSize:12, color:"#A04040", lineHeight:1.8 }}>
+            <strong>核心问题：</strong>挣钱的草帽只有20年，但花钱的日子从0岁到终身。结婚、教育、买房、赡养老人全挤在30-50岁；退休后还要面对自己养老、子女结婚。更不可控的是——意外和大病可能随时切断收入来源。<strong>提前规划，就是在草帽最高的时候为低谷期储备。</strong>
+          </div>
+        </div>
+      </div>
+
+      {/* 理念二：通胀侵蚀 */}
+      <div style={{ background:C.card, borderRadius:14, border:`1px solid ${C.border}`, padding:"20px 18px", marginBottom:14 }}>
+        <div style={{ fontSize:15, fontWeight:700, color:C.text, marginBottom:4 }}>🔥 通胀对养老金的侵蚀</div>
+        <div style={{ fontSize:12, color:C.sub, marginBottom:14, lineHeight:1.7 }}>
+          按年均3%通胀率计算，今天的 {monthlyNeed.toLocaleString()} 元/月，到您退休时需要 {realMonthlyNeed.toLocaleString()} 元/月才能维持同等生活水平。
+        </div>
+        <InflationChart monthlyNeed={monthlyNeed} years={yearsToRetire} />
+        <div style={{ background:C.orangeBg, borderRadius:8, padding:"10px 14px", marginTop:12, border:"1px solid rgba(204,136,68,0.18)" }}>
+          <div style={{ fontSize:12, color:"#8B5E14", lineHeight:1.8 }}>
+            <strong>通胀意味着：</strong>如果您现在觉得每月 {monthlyNeed.toLocaleString()} 元够花，那{yearsToRetire}年后您需要准备<strong> {realMonthlyNeed.toLocaleString()} 元/月</strong>才能维持同样的生活质量。钱没有变少，但购买力在缩水。
+          </div>
+        </div>
+      </div>
+
+      {/* 理念三：养老阶梯图 */}
+      <div style={{ background:C.card, borderRadius:14, border:`1px solid ${C.border}`, padding:"20px 18px", marginBottom:14 }}>
+        <div style={{ fontSize:15, fontWeight:700, color:C.text, marginBottom:4 }}>🏗️ 养老金阶梯图</div>
+        <div style={{ fontSize:12, color:C.sub, marginBottom:14, lineHeight:1.7 }}>
+          理想的养老保障应由多层组成，像阶梯一样层层叠加。目前您的养老替代率为 {totalRate}%，距离理想的70%{totalRate >= 70 ? "已经达标" : `还有 ${70 - totalRate}% 的缺口`}。
+        </div>
+        <RetirementStaircase hasSocial={hasSocial} hasPersonal={hasPersonal} hasCommercial={hasCommercial} hasSavings={hasSavings} monthlyNeed={monthlyNeed} realMonthlyNeed={realMonthlyNeed} />
+
+        {/* 替代率仪表盘 */}
+        <div style={{ display:"flex", justifyContent:"center", marginTop:8, marginBottom:8 }}>
+          <ReplacementGauge rate={totalRate} />
+        </div>
+
+        <div style={{ background:C.blueBg, borderRadius:8, padding:"10px 14px", border:"1px solid rgba(74,127,181,0.18)" }}>
+          <div style={{ fontSize:12, color:"#3D6A8A", lineHeight:1.8 }}>
+            <strong>什么是养老替代率？</strong>退休后收入占退休前收入的比例。国际公认70%以上才能维持体面生活。仅靠社保通常只有30-40%，剩余部分需要自己补充。
+          </div>
+        </div>
+      </div>
+
+      {/* 理念四：养老爬坡图 */}
+      <div style={{ background:C.card, borderRadius:14, border:`1px solid ${C.border}`, padding:"20px 18px", marginBottom:14 }}>
+        <div style={{ fontSize:15, fontWeight:700, color:C.text, marginBottom:4 }}>⛰️ 养老爬坡图</div>
+        <div style={{ fontSize:12, color:C.sub, marginBottom:14, lineHeight:1.7 }}>
+          退休不是终点，而是一段漫长的「上坡路」。随着年龄增长，医疗和护理费用会像爬坡一样越来越高——60岁时每月可能只需5000元，但到了80岁可能需要12000元甚至更多。
+        </div>
+        <ClimbChart avgAge={avgAge} retireAge={retireAge} />
+        <div style={{ background:C.redBg, borderRadius:8, padding:"12px 14px", marginTop:14, border:"1px solid rgba(192,96,80,0.15)" }}>
+          <div style={{ fontSize:12, color:"#A04040", lineHeight:1.8 }}>
+            <strong>爬坡的残酷现实：</strong>基础生活费相对稳定，但医疗和护理费用会随年龄急剧攀升。75岁以后护理费用可能占到总支出的50%以上。这意味着——越老越需要钱，但越老越赚不到钱。提前规划是唯一的解法。
+          </div>
+        </div>
+        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, marginTop:14 }}>
+          {[
+            { stage:"🚶 初老期 60-65", desc:"身体尚可，主要是生活和休闲开支，月均约5000元", color:C.green },
+            { stage:"🏥 中老期 65-75", desc:"慢性病出现，医疗费增加，月均约7500元", color:C.orange },
+            { stage:"🏠 深老期 75-85", desc:"需要护理辅助，费用跳涨，月均约12000元", color:C.red },
+            { stage:"💊 高龄期 85+", desc:"全面照护，费用达到峰值，月均约17000元", color:"#8B3A62" },
+          ].map((item,i) => (
+            <div key={i} style={{ background:C.light, borderRadius:8, padding:"10px 12px", borderTop:`3px solid ${item.color}` }}>
+              <div style={{ fontSize:11, fontWeight:700, color:item.color, marginBottom:4 }}>{item.stage}</div>
+              <div style={{ fontSize:11, color:C.sub, lineHeight:1.6 }}>{item.desc}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* 资金缺口 */}
+      <div style={{ background:C.card, borderRadius:14, border:`1px solid ${C.border}`, padding:"20px 18px", marginBottom:14 }}>
+        <div style={{ fontSize:15, fontWeight:700, color:C.text, marginBottom:16 }}>💰 您的养老资金测算</div>
+        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, marginBottom:16 }}>
+          {[
+            { label:"距离退休", value:`${yearsToRetire}年`, sub:`预计${retireAge}岁退休`, color:C.blue },
+            { label:"退休后生活", value:`${retireYears}年`, sub:"按85岁预期寿命", color:C.purple },
+            { label:"当前期望月支出", value:`${monthlyNeed.toLocaleString()}元`, sub:"您填写的期望", color:C.gold },
+            { label:"退休时实际月需求", value:`${realMonthlyNeed.toLocaleString()}元`, sub:`考虑3%年通胀`, color:C.red },
+          ].map((item,i) => (
+            <div key={i} style={{ background:C.light, borderRadius:10, padding:14, textAlign:"center" }}>
+              <div style={{ fontSize:11, color:C.sub, marginBottom:6 }}>{item.label}</div>
+              <div style={{ fontSize:18, fontWeight:800, color:item.color }}>{item.value}</div>
+              <div style={{ fontSize:10, color:C.muted, marginTop:4 }}>{item.sub}</div>
+            </div>
+          ))}
+        </div>
+
+        <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+          {[
+            { label:"退休后总资金需求", value:fmtW(realMonthlyNeed*12*retireYears), sub:`${realMonthlyNeed.toLocaleString()} × 12月 × ${retireYears}年`, color:C.text },
+            { label:"现有保障预计覆盖", value:fmtW(Math.round(realMonthlyNeed*totalRate/100*12*retireYears)), sub:`养老替代率 ${totalRate}%`, color:C.green },
+            { label:"需自行准备总额", value:fmtW(totalGap), sub:"现有保障之外需自己补充", color:C.red },
+          ].map((item,i) => (
+            <div key={i} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"12px 14px", background:C.light, borderRadius:8 }}>
+              <div>
+                <div style={{ fontSize:13, color:C.text }}>{item.label}</div>
+                <div style={{ fontSize:11, color:C.muted, marginTop:2 }}>{item.sub}</div>
+              </div>
+              <div style={{ fontSize:18, fontWeight:800, color:item.color }}>{item.value}</div>
+            </div>
+          ))}
+        </div>
+
+        {monthlyBudget > 0 && (
+          <div style={{ marginTop:14, background: shortfall > 0 ? C.redBg : C.greenBg, borderRadius:10, padding:"14px 16px", border:`1px solid ${shortfall > 0 ? "rgba(192,96,80,0.18)" : "rgba(90,158,111,0.18)"}` }}>
+            <div style={{ fontSize:13, fontWeight:700, color: shortfall > 0 ? C.red : C.green, marginBottom:6 }}>
+              {shortfall > 0 ? "⚠️ 按当前储蓄速度仍有缺口" : "✅ 当前储蓄速度基本可覆盖"}
+            </div>
+            <div style={{ fontSize:12, color:C.sub, lineHeight:1.8 }}>
+              每月预算 {monthlyBudget.toLocaleString()} 元 × 12月 × {yearsToRetire}年 = 约 {fmtW(totalSaving)}
+              {shortfall > 0 && <><br />距离目标仍有 <strong style={{ color:C.red }}>{fmtW(shortfall)}</strong> 缺口</>}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 建议 */}
+      <div style={{ background:C.card, borderRadius:14, border:`1px solid ${C.border}`, padding:"20px 18px", marginBottom:14 }}>
+        <div style={{ fontSize:15, fontWeight:700, color:C.text, marginBottom:16 }}>📋 个性化建议</div>
+        <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
+          {[
+            ...(totalRate < 70 ? [{ icon:"🏗️", title:"补齐养老阶梯缺口", desc:`您当前替代率${totalRate}%，距离70%理想线还有${70-totalRate}%。建议通过商业养老保险+个人养老金账户补充，锁定终身现金流。`, color:C.red }] : []),
+            ...(!hasPersonal ? [{ icon:"🏛️", title:"开设个人养老金账户", desc:"每年最高12,000元税前扣除，相当于直接省下一笔税。越早开户，复利积累越多。", color:C.blue }] : []),
+            ...(data.concerns.includes("安全稳健") ? [{ icon:"🛡️", title:"配置保障型养老年金", desc:"您注重安全性，养老年金险可以锁定终身利率，提供与生命等长的确定性现金流。", color:C.green }] : []),
+            ...(data.concerns.includes("抵御通胀") ? [{ icon:"📈", title:"搭配增额型产品", desc:"增额终身寿险保额逐年递增，长期持有可有效对冲通胀，同时兼具灵活取用功能。", color:C.orange }] : []),
+            { icon:"🏥", title:"同步完善健康保障", desc:"养老规划的前提是健康。一场大病可能消耗掉全部养老储蓄，建议同时配置重疾险+医疗险。", color:C.purple },
+            { icon:"📊", title:"预约深度规划分析", desc:"以上为初步自测，建议与专业顾问做一次1对1的养老金缺口分析和方案设计。", color:C.gold },
+          ].map((item,i) => (
+            <div key={i} style={{ padding:"14px 16px", background:C.light, borderRadius:10, borderLeft:`3px solid ${item.color}` }}>
+              <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:6 }}>
+                <span style={{ fontSize:16 }}>{item.icon}</span>
+                <span style={{ fontSize:14, fontWeight:700, color:C.text }}>{item.title}</span>
+              </div>
+              <div style={{ fontSize:12, color:C.sub, lineHeight:1.8, paddingLeft:26 }}>{item.desc}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* CTA */}
+      <div style={{ background:C.goldBg, borderRadius:14, border:`1px solid ${C.goldBd}`, padding:"24px 20px", textAlign:"center", marginBottom:14 }}>
+        <div style={{ fontSize:16, fontWeight:800, color:C.text, marginBottom:8 }}>想要更精准的养老规划方案？</div>
+        <div style={{ fontSize:13, color:C.sub, lineHeight:1.8, marginBottom:16 }}>本报告为初步自测，实际方案需结合收入、家庭、<br />现有保单等做深度分析。</div>
+        <div style={{ display:"inline-block", padding:"12px 28px", borderRadius:10, background:C.gold, color:"#fff", fontSize:14, fontWeight:700 }}>预约免费 1 对 1 养老规划咨询</div>
+        <div style={{ fontSize:11, color:C.muted, marginTop:10 }}>扫描顾问微信二维码 或 拨打 _______________</div>
+      </div>
+
+      {/* 免责声明 */}
+      <div style={{ background:C.card, borderRadius:14, border:`1px solid ${C.border}`, padding:"18px", marginBottom:14 }}>
+        <div style={{ fontSize:13, fontWeight:700, color:C.text, marginBottom:10 }}>⚖️ 免责声明</div>
+        <div style={{ fontSize:11, color:C.sub, lineHeight:2 }}>
+          1. 本报告为参考性自测工具，基于您提供的问卷信息和公开统计数据生成，不构成任何投资建议或保险购买建议。<br />
+          2. 报告中涉及的养老替代率、通胀率、退休年龄等参数均为行业通用假设值，实际情况可能因个人、政策、经济环境等因素而有所不同。<br />
+          3. 社保养老金替代率按全国平均水平估算，具体金额以当地社保部门核定为准。<br />
+          4. 本报告不对任何基于报告内容所做出的决策承担法律责任。具体保障方案请以持牌专业顾问的个性化分析为准。<br />
+          5. 报告中的数据和建议仅供个人参考使用，未经授权不得用于商业用途或公开传播。
+        </div>
+      </div>
+
+      {/* 导出PDF按钮 */}
+      </div>
+
+      <button onClick={() => {
+          const src = document.getElementById('report-area');
+          if (!src) return;
+          const clone = src.cloneNode(true);
+          clone.style.position = 'absolute';
+          clone.style.left = '0';
+          clone.style.top = '0';
+          clone.style.width = '800px';
+          clone.style.padding = '20px';
+          clone.style.background = '#FDFBF7';
+          clone.style.zIndex = '-9999';
+          document.body.appendChild(clone);
+          const opt = {
+            margin: [10, 8, 10, 8],
+            filename: '养老规划自测报告_' + (data.name || '客户') + '.pdf',
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 2, useCORS: true, logging: false, backgroundColor: '#FDFBF7', scrollY: 0, scrollX: 0 },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+            pagebreak: { mode: ['css', 'legacy'], avoid: 'img' }
+          };
+          html2pdf().set(opt).from(clone).save().then(() => {
+            document.body.removeChild(clone);
+          });
+        }} style={{ width:"100%", padding:16, borderRadius:12, border:"none", fontSize:15, fontWeight:800, background:C.blue, color:"#fff", cursor:"pointer", marginBottom:10, display:"flex", alignItems:"center", justifyContent:"center", gap:8 }}>
+          📄 一键导出 PDF 报告
+        </button>
+
+        <button onClick={onBack} style={{ width:"100%", padding:14, borderRadius:12, border:`1px solid ${C.border}`, fontSize:14, fontWeight:600, background:"transparent", color:C.sub, cursor:"pointer" }}>← 返回修改信息</button>
+    </div>
+  );
+}
+
+// ===== MAIN =====
+function App() {
+  const [view, setView] = useState("input");
+  const [reportData, setReportData] = useState(null);
+  return (
+    <div style={{ minHeight:"100vh", background:C.bg, fontFamily:"-apple-system, 'Noto Sans SC', 'PingFang SC', sans-serif" }}>
+      <div style={{ background:"#fff", borderBottom:`1px solid ${C.border}`, padding:"16px 18px", position:"sticky", top:0, zIndex:10 }}>
+        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between" }}>
+          <div>
+            <div style={{ fontSize:17, fontWeight:800, color:C.text }}>个人养老规划自测报告</div>
+            <div style={{ fontSize:11, color:C.sub, marginTop:2 }}>录入问卷 → 生成个性化报告 → 发送客户</div>
+          </div>
+          <div style={{ fontSize:11, padding:"4px 12px", borderRadius:20, background: view === "input" ? C.goldBg : C.greenBg, color: view === "input" ? C.gold : C.green, fontWeight:700, border:`1px solid ${view === "input" ? C.goldBd : "rgba(90,158,111,0.18)"}` }}>{view === "input" ? "录入中" : "报告"}</div>
+        </div>
+      </div>
+      <div style={{ padding:"16px 14px 40px" }}>
+        {view === "input"
+          ? <InputPage onGen={d => { setReportData(d); setView("report"); }} />
+          : <ReportPage data={reportData} onBack={() => setView("input")} />
+        }
+      </div>
+    </div>
+  );
+}
+
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(React.createElement(App));
+  </script>
+</body>
+</html>
